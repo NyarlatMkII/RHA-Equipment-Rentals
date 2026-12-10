@@ -415,11 +415,7 @@ h3 { margin: 0; font-size: 1rem; }
   flex-wrap: wrap;
 }
 .cal-month-title { font-size: 1.25rem; }
-.cal-legend { display: flex; align-items: center; gap: 0.65rem; font-size: 0.82rem; color: var(--muted); }
-.legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.dot-confirmed { background: #2563eb; }
-.dot-picked { background: #d97706; }
-.dot-returned { background: #16a34a; }
+.cal-legend { display: flex; align-items: center; gap: 0.75rem; font-size: 0.82rem; color: var(--muted); flex-wrap: wrap; }
 
 .calendar-weekdays, .calendar-grid {
   display: grid;
@@ -434,7 +430,7 @@ h3 { margin: 0; font-size: 1rem; }
   border-bottom: 1px solid var(--border);
 }
 .cal-day {
-  min-height: 102px;
+  min-height: 106px;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   padding: 0.35rem;
@@ -448,21 +444,29 @@ h3 { margin: 0; font-size: 1rem; }
   display: block;
   width: 100%;
   text-align: left;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 5px;
-  padding: 0.2rem 0.35rem;
-  margin-bottom: 0.22rem;
+  padding: 0.22rem 0.38rem;
+  margin-bottom: 0.24rem;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: filter 0.12s;
 }
-.cal-event-confirmed { background: #dbeafe; color: #1e40af; }
-.cal-event-picked_up { background: #fef3c7; color: #92400e; }
-.cal-event-returned { background: #dcfce7; color: #166534; }
-.cal-event-cancelled { background: #f1f5f9; color: #64748b; text-decoration: line-through; }
+.cal-event:hover { filter: brightness(0.95); }
+.cal-event-mid { opacity: 0.78; font-weight: 500; }
+.cal-event-cancelled { background: #f1f5f9 !important; color: #64748b !important; border-color: #cbd5e1 !important; text-decoration: line-through; opacity: 0.7; }
+.booking-color-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
 
 /* Labels & Print */
 .label-selector-grid {

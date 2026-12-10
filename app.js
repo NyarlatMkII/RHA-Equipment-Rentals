@@ -17,12 +17,37 @@
     ? null
     : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
+  // ---- Distinct Accessible Palette for Pairing Calendar Pickups & Returns ----
+  const BOOKING_PALETTE = [
+    { bg: "#dbeafe", text: "#1e3a8a", accent: "#2563eb" }, // Blue
+    { bg: "#dcfce7", text: "#14532d", accent: "#16a34a" }, // Emerald
+    { bg: "#f3e8ff", text: "#581c87", accent: "#9333ea" }, // Purple
+    { bg: "#ffe4e6", text: "#881337", accent: "#e11d48" }, // Rose
+    { bg: "#ffedd5", text: "#7c2d12", accent: "#ea580c" }, // Orange
+    { bg: "#ccfbf1", text: "#134e4a", accent: "#0d9488" }, // Teal
+    { bg: "#e0e7ff", text: "#312e81", accent: "#4f46e5" }, // Indigo
+    { bg: "#fce7f3", text: "#831843", accent: "#db2777" }, // Pink
+    { bg: "#cffafe", text: "#164e63", accent: "#0891b2" }, // Cyan
+    { bg: "#fef3c7", text: "#78350f", accent: "#d97706" }, // Amber
+    { bg: "#ecfccb", text: "#365314", accent: "#65a30d" }, // Lime
+    { bg: "#fee2e2", text: "#7f1d1d", accent: "#dc2626" }, // Red
+  ];
+
+  function getBookingColor(bookingId) {
+    const str = String(bookingId || "");
+    let hash = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return BOOKING_PALETTE[Math.abs(hash) % BOOKING_PALETTE.length];
+  }
+
   // ---- Application State ----
   const state = {
     staffUser: null,
     publicItems: [],
     availableItems: [],
-    // Map of clumpKey -> quantity selected on Public Booking Portal
     selectedGroupQty: new Map(),
     staffItems: [],
     bookings: [],
@@ -37,18 +62,17 @@
   // ---- Demo Mode In-Memory Data ----
   const demoDb = {
     items: [
-      { barcode: "TBL-001", name: "6ft Folding Table", category: "Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
-      { barcode: "TBL-002", name: "6ft Folding Table", category: "Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
-      { barcode: "TBL-003", name: "6ft Folding Table", category: "Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
-      { barcode: "TBL-004", name: "6ft Folding Table", category: "Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
-      { barcode: "TBL-005", name: "6ft Folding Table", category: "Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
-      { barcode: "TBL-006", name: "6ft Folding Table", category: "Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
-      { barcode: "TBL-007", name: "6ft Folding Table", category: "Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
-      { barcode: "TBL-008", name: "6ft Folding Table", category: "Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
-      { barcode: "CAM-001", name: "Sony A6400 Camera Kit", category: "Cameras", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "Includes 16-50mm lens + 2 batteries" },
-      { barcode: "MIC-001", name: "Rode Wireless Go II Mic Set", category: "Audio", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "2 transmitters + 1 receiver" },
-      { barcode: "PRJ-001", name: "Epson Portable Projector", category: "AV Gear", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "HDMI cable inside bag" },
-      { barcode: "SPK-001", name: "JBL Portable PA Speaker", category: "Audio", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-001", name: "Tables", category: "Event Setup & Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-002", name: "Tables", category: "Event Setup & Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-003", name: "Tables", category: "Event Setup & Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-004", name: "Tables", category: "Event Setup & Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-005", name: "Tables", category: "Event Setup & Furniture", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "TBL-006", name: "Tables", category: "Event Setup & Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
+      { barcode: "TBL-007", name: "Tables", category: "Event Setup & Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
+      { barcode: "TBL-008", name: "Tables", category: "Event Setup & Furniture", status: "checked_out", current_borrower: "Jordan Lee", current_group: "Nye RAs", checked_out_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(), notes: "" },
+      { barcode: "SPK-001", name: "Block Rocker Bluetooth Speaker", category: "Audio Lighting & Effects", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "POP-001", name: "Popcorn Machine", category: "Food & Beverage", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
+      { barcode: "NSW-001", name: "Nintendo Switch", category: "Video Games & Consoles", status: "available", current_borrower: null, current_group: null, checked_out_at: null, notes: "" },
     ],
     bookings: [
       {
@@ -62,36 +86,50 @@
         status: "confirmed",
         booking_items: [{ barcode: "TBL-001" }, { barcode: "TBL-002" }, { barcode: "SPK-001" }],
       },
+      {
+        id: "demo-bk-2002",
+        borrower_name: "Devon Brooks",
+        borrower_email: "devon@example.com",
+        group_name: "Nye RAs",
+        pickup_at: new Date(Date.now() + 26 * 3600 * 1000).toISOString(),
+        return_at: new Date(Date.now() + 72 * 3600 * 1000).toISOString(),
+        extended_reason: "Weekend hall event",
+        status: "confirmed",
+        booking_items: [{ barcode: "POP-001" }, { barcode: "NSW-001" }],
+      },
     ],
     history: [
       {
         id: 1,
         timestamp: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
         barcode: "TBL-006",
-        item_name: "6ft Folding Table",
+        item_name: "Tables",
         action: "check_out",
         borrower: "Jordan Lee",
         group_name: "Nye RAs",
+        staff_renter: "Alex",
         notes: "Lobby tabling",
       },
       {
         id: 2,
         timestamp: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
         barcode: "TBL-007",
-        item_name: "6ft Folding Table",
+        item_name: "Tables",
         action: "check_out",
         borrower: "Jordan Lee",
         group_name: "Nye RAs",
+        staff_renter: "Alex",
         notes: "Lobby tabling",
       },
       {
         id: 3,
         timestamp: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
         barcode: "TBL-008",
-        item_name: "6ft Folding Table",
+        item_name: "Tables",
         action: "check_out",
         borrower: "Jordan Lee",
         group_name: "Nye RAs",
+        staff_renter: "Alex",
         notes: "Lobby tabling",
       },
     ],
@@ -110,6 +148,14 @@
 
   function clumpKey(name, category) {
     return `${String(name || "").trim().toLowerCase()}||${String(category || "").trim().toLowerCase()}`;
+  }
+
+  function isSameLocalDay(d1, d2) {
+    return (
+      d1.getFullYear() === d2.getFullYear() &&
+      d1.getMonth() === d2.getMonth() &&
+      d1.getDate() === d2.getDate()
+    );
   }
 
   function formatDateTime(iso) {
@@ -169,7 +215,6 @@
     }
   }
 
-  // Generate sequential barcodes for batch add (e.g., TBL-001 + qty 8 -> TBL-001..TBL-008)
   function generateBatchBarcodes(startBarcode, quantity) {
     const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
     const clean = startBarcode.trim().toUpperCase();
@@ -438,7 +483,6 @@
       state.availableItems = data || [];
     }
 
-    // Clamp selected quantities to newly available counts
     const groups = getClumpedAvailableGroups();
     const maxByKey = new Map(groups.map((g) => [g.key, g.barcodes.length]));
     for (const [key, qty] of [...state.selectedGroupQty.entries()]) {
@@ -495,7 +539,6 @@
       })
       .join("");
 
-    // Single-item checkbox listeners
     listEl.querySelectorAll("[data-single-key]").forEach((cb) => {
       cb.addEventListener("change", (e) => {
         const key = e.target.dataset.singleKey;
@@ -505,7 +548,6 @@
       });
     });
 
-    // Multi-item quantity stepper listeners
     listEl.querySelectorAll("[data-qty-key]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.qtyKey;
@@ -530,7 +572,6 @@
       return;
     }
 
-    // Resolve selected clumped quantities into concrete available barcodes
     const groups = getClumpedAvailableGroups();
     const chosenBarcodes = [];
     for (const g of groups) {
@@ -635,6 +676,10 @@
     $("staffLoginCard").classList.add("hidden");
     $("staffWorkspace").classList.remove("hidden");
     $("staffUserStatus").textContent = IS_DEMO ? "Staff Mode (Demo)" : "Staff Mode";
+    const savedRenter = sessionStorage.getItem("staff_renter_name");
+    if (savedRenter && $("checkoutRenter") && !$("checkoutRenter").value) {
+      $("checkoutRenter").value = savedRenter;
+    }
     loadStaffData();
   }
 
@@ -778,6 +823,7 @@
   async function checkInItem(item) {
     const prevBorrower = item.current_borrower || "Unknown";
     const prevGroup = item.current_group || "";
+    const staffRenter = ($("checkoutRenter")?.value || "").trim() || null;
 
     if (IS_DEMO) {
       const target = demoDb.items.find((i) => i.barcode === item.barcode);
@@ -795,6 +841,7 @@
         action: "check_in",
         borrower: prevBorrower,
         group_name: prevGroup,
+        staff_renter: staffRenter,
         notes: "Auto check-in via barcode scan",
       });
     } else {
@@ -814,14 +861,18 @@
         return;
       }
 
-      await supabaseClient.from("rental_history").insert({
+      const { error: histErr } = await supabaseClient.from("rental_history").insert({
         barcode: item.barcode,
         item_name: item.name,
         action: "check_in",
         borrower: prevBorrower,
         group_name: prevGroup,
+        staff_renter: staffRenter,
         notes: "Auto check-in",
       });
+      if (histErr) {
+        showToast(`History log warning: ${histErr.message}`, "warn");
+      }
 
       const matchingBooking = state.bookings.find(
         (b) => b.status === "picked_up" && b.booking_items?.some((bi) => bi.barcode === item.barcode)
@@ -884,11 +935,16 @@
       return;
     }
 
+    const staffRenter = $("checkoutRenter").value.trim();
     const borrower = $("checkoutBorrower").value.trim();
     const group = $("checkoutGroup").value.trim();
     const notes = $("checkoutNotes").value.trim();
     const nowIso = new Date().toISOString();
     const barcodes = state.checkoutQueue.map((i) => i.barcode);
+
+    if (staffRenter) {
+      sessionStorage.setItem("staff_renter_name", staffRenter);
+    }
 
     if (IS_DEMO) {
       for (const qItem of state.checkoutQueue) {
@@ -907,6 +963,7 @@
           action: "check_out",
           borrower,
           group_name: group,
+          staff_renter: staffRenter,
           notes,
         });
       }
@@ -936,23 +993,30 @@
         action: "check_out",
         borrower,
         group_name: group,
+        staff_renter: staffRenter,
         booking_id: state.linkedBookingId || null,
         notes: notes || null,
       }));
-      await supabaseClient.from("rental_history").insert(historyRows);
+      const { error: histErr } = await supabaseClient.from("rental_history").insert(historyRows);
+      if (histErr) {
+        showToast(`Items checked out, but history log failed: ${histErr.message}`, "warn");
+      }
 
       if (state.linkedBookingId) {
         await supabaseClient.from("bookings").update({ status: "picked_up" }).eq("id", state.linkedBookingId);
       }
     }
 
-    const summary = `Checked out ${barcodes.length} item(s) to ${borrower} (${group})`;
+    const summary = `Checked out ${barcodes.length} item(s) to ${borrower} (${group}) — by ${staffRenter}`;
     showToast(summary, "success");
     addSessionActivity(summary, "out");
 
     state.checkoutQueue = [];
     clearLinkedBooking();
-    $("completeCheckoutForm").reset();
+    // Reset borrower/group/notes while keeping the current staff renter name ready for the next checkout
+    $("checkoutBorrower").value = "";
+    $("checkoutGroup").value = "";
+    $("checkoutNotes").value = "";
     renderCheckoutQueue();
     await loadStaffData();
     $("barcodeInput")?.focus();
@@ -971,7 +1035,7 @@
     $("linkedBookingBanner").classList.add("hidden");
   }
 
-  // ---- Admin Calendar ----
+  // ---- Admin Calendar (Color-Paired Pickups & Returns) ----
   function summarizeBookingItems(bookingItems) {
     const counts = new Map();
     for (const bi of bookingItems || []) {
@@ -1013,10 +1077,7 @@
       .map((cell) => {
         const dayStart = new Date(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate(), 0, 0, 0).getTime();
         const dayEnd = new Date(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate(), 23, 59, 59).getTime();
-        const isToday =
-          cell.date.getFullYear() === today.getFullYear() &&
-          cell.date.getMonth() === today.getMonth() &&
-          cell.date.getDate() === today.getDate();
+        const isToday = isSameLocalDay(cell.date, today);
 
         const dayBookings = state.bookings.filter((b) => {
           const s = new Date(b.pickup_at).getTime();
@@ -1026,8 +1087,43 @@
 
         const eventsHtml = dayBookings
           .map((b) => {
-            const flag = b.extended_reason ? " [>48h]" : "";
-            return `<button class="cal-event cal-event-${b.status}" data-open-booking="${escapeHtml(b.id)}" title="${escapeHtml(b.borrower_name)} (${escapeHtml(b.group_name)})">${escapeHtml(b.borrower_name)}${flag}</button>`;
+            const pickupDate = new Date(b.pickup_at);
+            const returnDate = new Date(b.return_at);
+            const isPickupDay = isSameLocalDay(cell.date, pickupDate);
+            const isReturnDay = isSameLocalDay(cell.date, returnDate);
+
+            let marker = "─";
+            let roleClass = "cal-event-mid";
+            let borderStyle = "";
+            const color = getBookingColor(b.id);
+
+            if (isPickupDay && isReturnDay) {
+              marker = "◆";
+              roleClass = "";
+              borderStyle = `border-left: 4px solid ${color.accent}; border-right: 4px solid ${color.accent};`;
+            } else if (isPickupDay) {
+              marker = "▶";
+              roleClass = "";
+              borderStyle = `border-left: 4px solid ${color.accent};`;
+            } else if (isReturnDay) {
+              marker = "◀";
+              roleClass = "";
+              borderStyle = `border-right: 4px solid ${color.accent};`;
+            } else {
+              borderStyle = `border-color: ${color.accent}33;`;
+            }
+
+            const statusTag = b.status === "returned" ? " ✓" : "";
+            const flag = b.extended_reason && isPickupDay ? " [>48h]" : "";
+            const cancelledClass = b.status === "cancelled" ? "cal-event-cancelled" : "";
+            const styleAttr =
+              b.status === "cancelled"
+                ? ""
+                : `style="background:${color.bg};color:${color.text};${borderStyle}"`;
+
+            const tooltip = `${b.borrower_name} (${b.group_name}) • Pickup: ${formatDateTime(b.pickup_at)} → Return: ${formatDateTime(b.return_at)} [${b.status}]`;
+
+            return `<button class="cal-event ${roleClass} ${cancelledClass}" ${styleAttr} data-open-booking="${escapeHtml(b.id)}" title="${escapeHtml(tooltip)}">${marker} ${escapeHtml(b.borrower_name)}${statusTag}${flag}</button>`;
           })
           .join("");
 
@@ -1061,10 +1157,16 @@
     tbody.innerHTML = filtered
       .map((b) => {
         const itemLabels = summarizeBookingItems(b.booking_items).join(", ");
+        const color = getBookingColor(b.id);
+        const swatch =
+          b.status === "cancelled"
+            ? `<span class="booking-color-swatch" style="background:#cbd5e1;"></span>`
+            : `<span class="booking-color-swatch" style="background:${color.accent};"></span>`;
+
         return `
           <tr>
             <td>
-              <strong>${formatDateTime(b.pickup_at)}</strong><br/>
+              ${swatch}<strong>${formatDateTime(b.pickup_at)}</strong><br/>
               <span class="muted-text">&rarr; ${formatDateTime(b.return_at)}</span>
               ${b.extended_reason ? `<span class="pill pill-extended">&gt;48h</span>` : ""}
             </td>
@@ -1090,7 +1192,8 @@
     const b = state.bookings.find((x) => x.id === bookingId);
     if (!b) return;
 
-    $("bookingModalTitle").textContent = `Booking #${b.id.slice(0, 8).toUpperCase()}`;
+    const color = getBookingColor(b.id);
+    $("bookingModalTitle").innerHTML = `<span class="booking-color-swatch" style="background:${color.accent};"></span>Booking #${escapeHtml(b.id.slice(0, 8).toUpperCase())}`;
     const itemsHtml = summarizeBookingItems(b.booking_items)
       .map((line) => `<li>${escapeHtml(line)}</li>`)
       .join("");
@@ -1333,7 +1436,12 @@
 
     const filtered = state.history.filter((h) => {
       if (act !== "all" && h.action !== act) return false;
-      if (q && !`${h.barcode} ${h.item_name} ${h.borrower || ""} ${h.group_name || ""} ${h.notes || ""}`.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !`${h.barcode} ${h.item_name} ${h.borrower || ""} ${h.group_name || ""} ${h.staff_renter || ""} ${h.notes || ""}`
+          .toLowerCase()
+          .includes(q)
+      ) {
         return false;
       }
       return true;
@@ -1341,7 +1449,7 @@
 
     const tbody = $("historyBody");
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No history entries yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">No history entries yet.</td></tr>`;
       return;
     }
 
@@ -1355,6 +1463,7 @@
           <td>${escapeHtml(h.item_name)}</td>
           <td>${escapeHtml(h.borrower || "—")}</td>
           <td>${escapeHtml(h.group_name || "—")}</td>
+          <td>${escapeHtml(h.staff_renter || "—")}</td>
           <td>${escapeHtml(h.notes || "")}</td>
         </tr>`
       )
@@ -1362,7 +1471,7 @@
   }
 
   function exportHistoryCsv() {
-    const headers = ["Timestamp", "Action", "Barcode", "Equipment", "Borrower", "Group", "Notes"];
+    const headers = ["Timestamp", "Action", "Barcode", "Equipment", "Borrower", "Group", "Renter (Staff)", "Notes"];
     const rows = state.history.map((h) => [
       h.timestamp,
       h.action,
@@ -1370,6 +1479,7 @@
       h.item_name,
       h.borrower || "",
       h.group_name || "",
+      h.staff_renter || "",
       h.notes || "",
     ]);
     const csv = [headers, ...rows]
@@ -1495,6 +1605,9 @@
     // Scan Station
     $("barcodeScanForm").addEventListener("submit", handleBarcodeScan);
     $("completeCheckoutForm").addEventListener("submit", handleCompleteCheckout);
+    $("checkoutRenter").addEventListener("input", (e) => {
+      sessionStorage.setItem("staff_renter_name", e.target.value.trim());
+    });
     $("clearQueueBtn").addEventListener("click", () => {
       state.checkoutQueue = [];
       renderCheckoutQueue();
