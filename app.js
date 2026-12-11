@@ -181,7 +181,7 @@
     el.className = `toast toast-${type}`;
     el.textContent = message;
     container.appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    setTimeout(() => el.remove(), 4600);
   }
 
   function playBeep(kind = "scan") {
@@ -786,7 +786,6 @@
       return;
     }
 
-    // AUTO CHECK-IN if item is currently checked out
     if (item.status === "checked_out") {
       await checkInItem(item);
       return;
@@ -1013,7 +1012,6 @@
 
     state.checkoutQueue = [];
     clearLinkedBooking();
-    // Reset borrower/group/notes while keeping the current staff renter name ready for the next checkout
     $("checkoutBorrower").value = "";
     $("checkoutGroup").value = "";
     $("checkoutNotes").value = "";
@@ -1494,7 +1492,7 @@
     URL.revokeObjectURL(url);
   }
 
-  // ---- Printable Barcode Labels (Code 128) ----
+  // ---- Printable Barcode Labels (Code 128 + Cricut Print Then Cut PNG Export) ----
   function renderLabelSelector() {
     const container = $("labelSelectorList");
     if (state.selectedLabelBarcodes.size === 0 && state.staffItems.length > 0) {
@@ -1552,6 +1550,142 @@
         });
       }
     });
+  }
+
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function truncateCanvasText(ctx, text, maxWidth) {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t + "…").width > maxWidth) {
+      t = t.slice(0, -1);
+    }
+    return t + "…";
+  }
+
+  function exportCricutPngSheets() {
+    if (!window.JsBarcode) {
+      showToast("Barcode library not loaded yet. Please refresh.", "error");
+      return;
+    }
+    const items = state.staffItems.filter((i) => state.selectedLabelBarcodes.has(i.barcode));
+    if (items.length === 0) {
+      showToast("Select at least one item to export.", "warn");
+      return;
+    }
+
+    // 300 DPI sheet sized to 6.75" x 9.25" (fits every Cricut Print Then Cut boundary)
+    const SHEET_W = 2025;
+    const SHEET_H = 2775;
+    const COLS = 3;
+    const ROWS = 8;
+    const PER_SHEET = COLS * ROWS; // 24 labels per sheet
+    const LABEL_W = 630;           // 2.10 in at 300 DPI
+    const LABEL_H = 315;           // 1.05 in at 300 DPI
+    const COL_GAP = 60;            // 0.20 in transparent gutter
+    const ROW_GAP = 34;            // 0.11 in transparent gutter
+    const CORNER_R = 24;           // 0.08 in smooth rounded corners
+    const START_X = Math.floor((SHEET_W - (COLS * LABEL_W + (COLS - 1) * COL_GAP)) / 2);
+    const START_Y = Math.floor((SHEET_H - (ROWS * LABEL_H + (ROWS - 1) * ROW_GAP)) / 2);
+
+    const totalSheets = Math.ceil(items.length / PER_SHEET);
+
+    for (let s = 0; s < totalSheets; s++) {
+      const chunk = items.slice(s * PER_SHEET, (s + 1) * PER_SHEET);
+      const canvas = document.createElement("canvas");
+      canvas.width = SHEET_W;
+      canvas.height = SHEET_H;
+      const ctx = canvas.getContext("2d");
+
+      // Keep canvas background fully transparent so Cricut cuts cleanly around each white sticker
+      ctx.clearRect(0, 0, SHEET_W, SHEET_H);
+
+      chunk.forEach((item, idx) => {
+        const col = idx % COLS;
+        const row = Math.floor(idx / COLS);
+        const x = START_X + col * (LABEL_W + COL_GAP);
+        const y = START_Y + row * (LABEL_H + ROW_GAP);
+
+        // 1. Solid opaque white rounded sticker card (zero border stroke for clean kiss-cut edges)
+        drawRoundedRectPath(ctx, x, y, LABEL_W, LABEL_H, CORNER_R);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+
+        // 2. Equipment name at top of sticker
+        ctx.fillStyle = "#0f172a";
+        ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const displayName = truncateCanvasText(ctx, item.name, LABEL_W - 56);
+        ctx.fillText(displayName, x + LABEL_W / 2, y + 48);
+
+        // 3. Render crisp high-DPI Code 128 barcode onto temporary canvas
+        const bcCanvas = document.createElement("canvas");
+        window.JsBarcode(bcCanvas, item.barcode, {
+          format: "CODE128",
+          width: 3.4,
+          height: 145,
+          displayValue: true,
+          font: "monospace",
+          fontOptions: "bold",
+          fontSize: 32,
+          textMargin: 8,
+          margin: 0,
+          background: "#ffffff",
+          lineColor: "#000000",
+        });
+
+        // Fit barcode cleanly inside card with generous scanner quiet zones
+        const maxBcW = LABEL_W - 76;
+        const maxBcH = LABEL_H - 98;
+        const scale = Math.min(1, maxBcW / bcCanvas.width, maxBcH / bcCanvas.height);
+        const drawW = Math.round(bcCanvas.width * scale);
+        const drawH = Math.round(bcCanvas.height * scale);
+        const drawX = Math.round(x + (LABEL_W - drawW) / 2);
+        const drawY = Math.round(y + 82 + (maxBcH - drawH) / 2);
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bcCanvas, drawX, drawY, drawW, drawH);
+        ctx.imageSmoothingEnabled = true;
+      });
+
+      const filename =
+        totalSheets === 1
+          ? "cricut-barcodes-sheet.png"
+          : `cricut-barcodes-sheet-${s + 1}-of-${totalSheets}.png`;
+
+      // Stagger multi-sheet downloads slightly so browsers allow all files cleanly
+      setTimeout(() => {
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, "image/png");
+      }, s * 350);
+    }
+
+    showToast(
+      `Exported ${totalSheets} Cricut PNG sheet${totalSheets > 1 ? "s" : ""} (24/sheet). In Cricut Design Space, upload as Print Then Cut and set width to 6.75".`,
+      "success"
+    );
   }
 
   // ---- Wire Up Events & Initialize ----
@@ -1685,6 +1819,7 @@
       state.selectedLabelBarcodes.clear();
       renderLabelSelector();
     });
+    $("downloadCricutBtn").addEventListener("click", exportCricutPngSheets);
     $("printLabelsBtn").addEventListener("click", () => window.print());
 
     // Modal close buttons & backdrop clicks

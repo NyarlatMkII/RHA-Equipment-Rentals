@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Equipment Rentals &amp; Barcode Tracker</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script src="config.js?v=3"></script>
+  <script src="config.js?v=4"></script>
 </head>
 <body>
   <!-- Demo Mode Notice (hidden automatically when Supabase is configured) -->
@@ -400,11 +400,12 @@
           <div class="section-header no-print">
             <div>
               <h2>Printable Barcode Sticker Sheet</h2>
-              <p class="subtitle">Select items below to generate Code 128 barcode labels ready for sticker paper.</p>
+              <p class="subtitle">Print directly on sticker paper, or export 300 DPI transparent PNG sheets (6.75&quot; &times; 9.25&quot;, 24 labels/sheet) for Cricut Print Then Cut.</p>
             </div>
             <div class="btn-group">
               <button id="selectAllLabelsBtn" class="btn btn-secondary btn-sm">Select All</button>
               <button id="clearAllLabelsBtn" class="btn btn-ghost btn-sm">Clear</button>
+              <button id="downloadCricutBtn" class="btn btn-secondary">Download for Cricut (PNG)</button>
               <button id="printLabelsBtn" class="btn btn-primary">Print Sticker Sheet</button>
             </div>
           </div>
@@ -480,6 +481,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
